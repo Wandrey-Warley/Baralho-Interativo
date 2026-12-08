@@ -10,15 +10,31 @@
 <body>
   <header class="topo">
     <h1>Baralho Interativo</h1>
-    <p class="dica">Arraste as cartas &bull; Solte uma carta sobre outra para empilhar &bull; <strong>Ctrl + arrastar</strong> move o baralho todo &bull; Duplo clique vira a carta</p>
+    <p class="dica">Arraste as cartas &bull; Solte uma carta sobre outra para empilhar &bull; <strong>Ctrl + arrastar</strong> move o baralho todo &bull; Duplo clique vira a carta &bull; <strong>Shift + clique</strong> seleciona várias &bull; Segure a carta parada para ampliar &bull; Dois dedos movem o monte no celular</p>
+    <div class="modos" role="group" aria-label="Modo de jogo">
+      <button type="button" class="modo ativo" data-modo="livre" aria-pressed="true">Livre</button>
+      <button type="button" class="modo" data-modo="paciencia" disabled>Paciência (em breve)</button>
+      <button type="button" class="modo" data-modo="memoria" disabled>Memória (em breve)</button>
+      <button type="button" class="modo" data-modo="blackjack" disabled>Blackjack (em breve)</button>
+    </div>
+    <div class="placar" aria-live="polite">
+      <span>Pontos: <strong id="placar-pontos">0</strong></span>
+      <span>Movimentos: <strong id="placar-movimentos">0</strong></span>
+    </div>
     <div class="acoes">
       <button type="button" id="btn-embaralhar">Embaralhar</button>
       <button type="button" id="btn-recolher">Recolher</button>
+      <button type="button" id="btn-desfazer" disabled>Desfazer</button>
+      <button type="button" id="btn-som" aria-pressed="true">Som: on</button>
+      <button type="button" id="btn-mesa" aria-pressed="false">Mesa: Papel</button>
     </div>
   </header>
 
   <!-- A mesa: as cartas são criadas pelo JavaScript e sincronizadas com os corpos do Matter.js -->
   <main id="mesa" aria-label="Mesa com o baralho"></main>
+
+  <!-- Lupa: mostra a carta ampliada ao segurá-la parada por ~450ms -->
+  <div id="lupa" aria-hidden="true"><div class="lupa-carta" id="lupa-carta"></div></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
   <script src="./js/app.js"></script>

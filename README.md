@@ -13,6 +13,16 @@ Um baralho completo com as 52 cartas sobre uma mesa virtual, com física de verd
 - **Duplo clique** (ou toque duplo) vira a carta — frente e verso.
 - **Botão "Embaralhar"**: espalha as cartas pela mesa com impulso, viradas para cima, com margens nas bordas para sempre sobrar espaço livre.
 - **Botão "Recolher"**: todas as cartas voltam para o monte no centro, viradas para baixo.
+- **Seletor de modos**: Livre (ativo), Paciência, Memória e Blackjack — os jogos estão marcados como "(em breve)" e chegam nas próximas etapas; a estrutura de troca de modo (`switchMode`) já existe.
+- **Placar**: "Pontos: 0" e "Movimentos: 0" no topo. No modo Livre, cada arraste que move uma carta, cada embaralhar/recolher e cada virada conta 1 movimento; os pontos ficam em 0 por enquanto.
+- **Botão "Desfazer"**: desfaz a última ação no modo Livre (arraste, embaralhar, recolher, virada ou empilhar), com pilha de até 30 snapshots do estado das 52 cartas.
+- **Seleção múltipla**: Shift + clique seleciona/desseleciona cartas (borda amarela); arrastar uma carta selecionada move todas as selecionadas juntas. Esc ou clique no vazio limpa a seleção.
+- **Zoom na carta**: segurar uma carta parada por ~450ms (mouse ou toque) mostra a carta ampliada no centro da tela; ao soltar, some. Não dispara ao começar a arrastar.
+- **Sons sintetizados (WebAudio, sem arquivos)**: deslizar, carta batendo na mesa ao soltar, clique ao virar e arpejo de vitória (reservado para os jogos). Botão "Som: on/off" no topo para mutar.
+- **Mesa de feltro**: botão "Mesa: Papel / Feltro" alterna entre o papel de parede do portfólio e um feltro verde de cassino (gradiente + textura sutil em CSS).
+- **Flip mais suave**: a carta "sobe" um pouco enquanto gira.
+- **Verso mais trabalhado**: moldura interna dupla e os 4 naipes no centro, mantendo o verde-água do portfólio (#3bc5b2 / #2aa79a).
+- **Dois dedos no celular**: dois toques simultâneos sobre o monte (ou uma pilha) movem a pilha toda junta, como o Ctrl + arrastar no computador.
 - **Fundo**: o mesmo papel de parede do site do portfólio, com gradiente de fallback caso a imagem não carregue.
 - **Responsivo**: funciona no computador (mouse) e no celular (toque).
 

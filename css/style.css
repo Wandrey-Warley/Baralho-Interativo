@@ -22,6 +22,18 @@ body {
   background-blend-mode: normal;
 }
 
+/* Mesa de feltro verde de cassino (alterna com o papel de parede). */
+body.mesa-feltro {
+  background-image:
+    radial-gradient(ellipse at center, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.25)),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 2px, transparent 2px 4px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.03) 0 2px, transparent 2px 4px),
+    linear-gradient(160deg, #0f7a4d, #0a5c39 55%, #084a2e);
+  background-color: #0a5c39;
+  background-size: auto;
+  background-blend-mode: normal;
+}
+
 /* Barra superior com título e botões */
 .topo {
   position: fixed;
@@ -53,7 +65,7 @@ body {
   color: rgba(255, 255, 255, 0.85);
 }
 
-.acoes { display: flex; gap: 0.5rem; }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .acoes button {
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -69,6 +81,41 @@ body {
 
 .acoes button:hover { background: #c8ff00; transform: translateY(-1px); }
 .acoes button:active { transform: translateY(0) scale(0.97); }
+.acoes button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.acoes button:disabled:hover { background: #3bc5b2; }
+
+/* Seletor de modos */
+.modos { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+.modo {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.modo:hover:not(:disabled) { background: rgba(255, 255, 255, 0.25); }
+.modo.ativo { background: #c8ff00; color: #06231f; border-color: #c8ff00; }
+.modo:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Placar */
+.placar {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+}
+
+.placar strong { color: #c8ff00; }
 
 /* A mesa ocupa a tela inteira, abaixo da barra superior */
 #mesa {
@@ -98,6 +145,13 @@ body {
 
 .carta.arrastando { cursor: grabbing; }
 
+/* Carta selecionada (Shift + clique): borda amarela em destaque. */
+.carta.selecionada .face {
+  outline: 3px solid #ffeb3b;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px rgba(255, 235, 59, 0.35), 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
 .carta-inner {
   position: relative;
   width: 100%;
@@ -109,6 +163,11 @@ body {
 /* Carta virada para baixo: mostra o verso. Sem .virada, mostra a frente. */
 .carta .carta-inner { transform: rotateY(0deg); }
 .carta.verso .carta-inner { transform: rotateY(180deg); }
+
+/* Flip mais suave: enquanto vira, a carta "sobe" um pouco e a sombra cresce. */
+.carta.virando .carta-inner { transform: translateY(-12px) rotateY(0deg); }
+.carta.verso.virando .carta-inner { transform: translateY(-12px) rotateY(180deg); }
+.carta.virando .face { box-shadow: 0 14px 22px rgba(0, 0, 0, 0.5); }
 
 .face {
   position: absolute;
@@ -152,31 +211,103 @@ body {
   line-height: 1;
 }
 
-/* Verso da carta: verde-água do portfólio, com padrão */
+/* Verso da carta: verde-água do portfólio (#3bc5b2 / #2aa79a), com padrão
+   mais trabalhado — moldura interna dupla e os 4 naipes no centro. */
 .verso-face {
   transform: rotateY(180deg);
   background-color: #2aa79a;
   background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%),
     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 6px, transparent 6px 12px),
-    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.10) 0 6px, transparent 6px 12px);
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.10) 0 6px, transparent 6px 12px),
+    linear-gradient(160deg, #3bc5b2, #2aa79a 60%, #238b80);
   border: 3px solid #e1f5f3;
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 0, 0, 0.45);
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
-.verso-face .marca {
-  font-size: 1.6rem;
-  color: rgba(255, 255, 255, 0.9);
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+/* Moldura interna dupla */
+.verso-face::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  border-radius: 5px;
+  pointer-events: none;
 }
+
+.verso-face::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* Os 4 naipes no centro do verso */
+.verso-naipes {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* ---- Lupa: carta ampliada no centro da tela ---- */
+#lupa {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+#lupa.visivel { opacity: 1; }
+
+.lupa-carta {
+  position: relative;
+  width: 200px;
+  height: 280px;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.55));
+}
+
+.lupa-carta .face {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.lupa-carta .canto .valor { font-size: 1.9rem; }
+.lupa-carta .canto .naipe { font-size: 1.7rem; }
+.lupa-carta .centro { font-size: 4rem; }
 
 /* Telas pequenas: barra superior mais compacta */
 @media (max-width: 640px) {
   .topo h1 { font-size: 1.05rem; }
   .dica { font-size: 0.75rem; flex-basis: 100%; order: 3; }
   .acoes button { padding: 0.45rem 0.8rem; font-size: 0.82rem; }
+  .modo { padding: 0.35rem 0.7rem; font-size: 0.78rem; }
+  .placar { font-size: 0.82rem; padding: 0.35rem 0.7rem; }
   .canto .valor { font-size: 0.9rem; }
   .canto .naipe { font-size: 0.8rem; }
   .centro { font-size: 1.7rem; }
+  .verso-naipes { font-size: 0.95rem; gap: 1px 7px; }
+  .lupa-carta { width: 160px; height: 224px; }
+  .lupa-carta .canto .valor { font-size: 1.5rem; }
+  .lupa-carta .canto .naipe { font-size: 1.3rem; }
+  .lupa-carta .centro { font-size: 3rem; }
 }
