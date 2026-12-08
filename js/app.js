@@ -11,13 +11,15 @@
 // mesa de feltro, flip com elevação, verso mais trabalhado e arraste do
 // monte com dois dedos no celular.
 //
-// Etapa 2 (Paciência / Klondike): tabuleiro próprio sem física, com as
-// regras clássicas — 7 colunas, 4 fundações por naipe, monte e descarte,
-// arraste de carta ou sequência, duplo clique para a fundação, virada
-// automática, placar (+10 fundação, +5 virada, -15 reciclar), Desfazer e
-// vitória. O modo Livre continua intacto e é o padrão ao abrir; trocar de
-// modo reinicia a mesa daquele modo. Memória e Blackjack ficam para a
-// etapa 3.
+// Etapa 3 (Memória e Blackjack): Memória — grade de 24 cartas (12 pares de
+// mesmo valor, um de naipe vermelho e um de naipe preto), +10 por par,
+// 1 movimento por tentativa, vitória aos 12 pares. Blackjack contra o
+// computador — Ás vale 11 ou 1, dealer compra até 17, natural +15,
+// vitória +10, empate +5, 1 movimento por rodada. Trocar de modo reinicia
+// a mesa daquele modo e zera placar e Desfazer; voltar ao Livre restaura o
+// baralho empilhado no centro. As regras puras dos dois jogos operam só
+// sobre dados e são expostas em window.__baralhoMemTest e
+// window.__baralhoBJTest para o harness de teste.
 //
 // PILHAS — por que existem: 52 corpos do Matter.js empilhados exatamente no
 // mesmo ponto se empurram uns aos outros e EXPLODEM pela tela (foi o que
@@ -293,17 +295,19 @@
   }
 
   // ---- Modo de jogo ----
-  // Livre: física do Matter.js. Paciência: tabuleiro próprio, sem física
-  // (ver a seção da Paciência, antes do loop principal). Memória e
-  // Blackjack chegam na etapa 3 — os botões seguem desabilitados.
-  // Trocar de modo reinicia a mesa daquele modo e zera placar e Desfazer.
+  // Livre: física do Matter.js. Paciência, Memória e Blackjack: tabuleiros
+  // próprios, sem física (ver as seções de cada jogo, antes do loop
+  // principal). Trocar de modo reinicia a mesa daquele modo e zera placar
+  // e Desfazer; voltar ao Livre restaura o baralho empilhado no centro.
   var modoAtual = 'livre';
   var dicaEl = document.querySelector('.dica');
   var DICA_LIVRE = dicaEl ? dicaEl.innerHTML : '';
   var DICA_PACIENCIA = 'Arraste as cartas para as colunas ou fundações &bull; Duplo clique envia para a fundação &bull; Clique no monte para virar uma carta &bull; Só o Rei abre uma coluna vazia';
+  var DICA_MEMORIA = 'Encontre os 12 pares: mesmo valor, um de naipe vermelho e um de naipe preto &bull; Clique para virar uma carta &bull; Par encontrado vale +10 pontos';
+  var DICA_BLACKJACK = 'Chegue o mais perto de 21 sem estourar &bull; Ás vale 11 ou 1 &bull; O dealer compra até 17 &bull; Vitória +10, empate +5, blackjack natural +15';
   function switchMode(modo) {
     if (modo === modoAtual) return true;
-    if (modo !== 'livre' && modo !== 'paciencia') return false;
+    if (modo !== 'livre' && modo !== 'paciencia' && modo !== 'memoria' && modo !== 'blackjack') return false;
     pilhaDesfazer.length = 0;
     atualizarBotaoDesfazer();
     pontos = 0;
@@ -317,21 +321,22 @@
     });
     var btnEmb = document.getElementById('btn-embaralhar');
     var btnRec = document.getElementById('btn-recolher');
-    if (modo === 'paciencia') {
-      mesa.style.display = 'none';
-      pacienciaEl.hidden = false;
-      if (btnEmb) btnEmb.disabled = true;
-      if (btnRec) btnRec.disabled = true;
-      if (dicaEl) dicaEl.innerHTML = DICA_PACIENCIA;
-      novoJogoSol();
-    } else {
-      pacienciaEl.hidden = true;
-      mesa.style.display = '';
-      if (btnEmb) btnEmb.disabled = false;
-      if (btnRec) btnRec.disabled = false;
-      if (dicaEl) dicaEl.innerHTML = DICA_LIVRE;
-      resetarLivre();
+    var livre = modo === 'livre';
+    mesa.style.display = livre ? '' : 'none';
+    pacienciaEl.hidden = modo !== 'paciencia';
+    memoriaEl.hidden = modo !== 'memoria';
+    bjEl.hidden = modo !== 'blackjack';
+    if (btnEmb) btnEmb.disabled = !livre;
+    if (btnRec) btnRec.disabled = !livre;
+    if (dicaEl) {
+      dicaEl.innerHTML = modo === 'paciencia' ? DICA_PACIENCIA :
+        modo === 'memoria' ? DICA_MEMORIA :
+        modo === 'blackjack' ? DICA_BLACKJACK : DICA_LIVRE;
     }
+    if (modo === 'paciencia') novoJogoSol();
+    else if (modo === 'memoria') novoJogoMem();
+    else if (modo === 'blackjack') novaRodadaBJ();
+    else resetarLivre();
     return true;
   }
 
@@ -1452,6 +1457,335 @@
     };
   }
 
+  // ---- Memória — etapa 3 ----
+  // Grade de 24 cartas (12 pares), sem física. O par é o mesmo valor, um
+  // de naipe vermelho e um de naipe preto (ex.: 7♥ com 7♠). Cada valor de
+  // A a Q aparece exatamente duas vezes, então "mesmo valor" é o par.
+  // +10 pontos por par encontrado, 1 movimento por tentativa (par de
+  // cartas viradas); sem par, as duas viram de volta após ~800ms.
+  var memoriaEl = document.getElementById('memoria');
+  var memArea = document.getElementById('mem-area');
+  var memVitoriaEl = document.getElementById('mem-vitoria');
+  var memPontosVitoriaEl = document.getElementById('mem-pontos-vitoria');
+
+  // Áreas de Memória e Blackjack: a barra superior fixa cobre o início da
+  // área, então o preenchimento superior é calculado da altura real dela
+  // (o rodapé reserva 66px embaixo).
+  function ajustarAreaJogo(el) {
+    if (!el) return;
+    el.style.paddingTop = (alturaTopo() + 12) + 'px';
+    el.style.paddingBottom = '66px';
+  }
+
+  var memPosicoes = []; // 24 elementos .mem-carta, um por posição da grade
+  var memEstado = null; // { cartas: [{id, valor, naipe, virada, encontrada}], viradas: [idx], pares, travado, venceu }
+  var MEM_VALORES = VALORES.slice(0, 12); // A..Q (12 valores)
+
+  // Os 12 pares: para cada valor, uma carta vermelha e uma preta, alternando
+  // os naipes para variar (♥/♠ nos valores pares, ♦/♣ nos ímpares).
+  function criarBaralhoMemoria() {
+    var lista = [];
+    MEM_VALORES.forEach(function (valor, i) {
+      var vermelho = (i % 2 === 0) ? NAIPES[1] : NAIPES[2]; // ♥ ou ♦
+      var preto = (i % 2 === 0) ? NAIPES[0] : NAIPES[3];    // ♠ ou ♣
+      lista.push({ valor: valor, naipe: vermelho });
+      lista.push({ valor: valor, naipe: preto });
+    });
+    return lista;
+  }
+  // id no baralho de 52: índice do naipe * 13 + índice do valor.
+  function idDaCartaMemoria(carta) {
+    return NAIPES.indexOf(carta.naipe) * 13 + VALORES.indexOf(carta.valor);
+  }
+  function saoParMemoria(a, b) {
+    return a.id !== b.id && a.valor === b.valor;
+  }
+
+  function montarMemTabuleiro() {
+    if (!memArea) return;
+    for (var i = 0; i < 24; i++) {
+      var el = document.createElement('div');
+      el.className = 'mem-carta verso';
+      el.dataset.pos = i;
+      memArea.appendChild(el);
+      memPosicoes.push(el);
+    }
+  }
+
+  function renderMem() {
+    if (!memEstado) return;
+    memEstado.cartas.forEach(function (carta, i) {
+      var el = memPosicoes[i];
+      if (!el) return;
+      el.innerHTML = htmlCartaInner(carta);
+      el.dataset.id = carta.id;
+      el.classList.toggle('verso', !carta.virada);
+      el.classList.toggle('encontrada', carta.encontrada);
+    });
+  }
+
+  function novoJogoMem() {
+    pilhaDesfazer.length = 0;
+    atualizarBotaoDesfazer();
+    pontos = 0;
+    movimentos = 0;
+    atualizarPlacar();
+    var baralho = criarBaralhoMemoria().map(function (c) {
+      return {
+        id: idDaCartaMemoria(c), valor: c.valor, naipe: c.naipe,
+        virada: false, encontrada: false
+      };
+    });
+    // Embaralha as posições a cada novo jogo.
+    for (var i = baralho.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = baralho[i]; baralho[i] = baralho[j]; baralho[j] = t;
+    }
+    memEstado = { cartas: baralho, viradas: [], pares: 0, travado: false, venceu: false };
+    if (memVitoriaEl) memVitoriaEl.hidden = true;
+    ajustarAreaJogo(memArea);
+    renderMem();
+  }
+
+  if (memArea) memArea.addEventListener('click', function (e) {
+    if (modoAtual !== 'memoria' || !memEstado || memEstado.venceu || memEstado.travado) return;
+    var el = e.target.closest ? e.target.closest('.mem-carta') : null;
+    if (!el) return;
+    var idx = parseInt(el.dataset.pos, 10);
+    if (isNaN(idx)) return;
+    var carta = memEstado.cartas[idx];
+    if (!carta || carta.virada || carta.encontrada) return;
+    ctxAudio(); // libera o áudio no primeiro gesto do usuário
+    carta.virada = true;
+    somVirar();
+    renderMem();
+    memEstado.viradas.push(idx);
+    if (memEstado.viradas.length < 2) return;
+    contarMovimento(); // 1 movimento por tentativa (par de cartas viradas)
+    var i1 = memEstado.viradas[0], i2 = memEstado.viradas[1];
+    var c1 = memEstado.cartas[i1], c2 = memEstado.cartas[i2];
+    memEstado.viradas = [];
+    if (saoParMemoria(c1, c2)) {
+      c1.encontrada = true;
+      c2.encontrada = true;
+      memEstado.pares++;
+      pontos += 10;
+      atualizarPlacar();
+      somBater();
+      renderMem();
+      if (memEstado.pares === 12) {
+        memEstado.venceu = true;
+        if (memPontosVitoriaEl) memPontosVitoriaEl.textContent = String(pontos);
+        if (memVitoriaEl) memVitoriaEl.hidden = false;
+        somVitoria();
+      }
+    } else {
+      // Sem par: trava os cliques e vira as duas de volta após ~800ms.
+      memEstado.travado = true;
+      setTimeout(function () {
+        c1.virada = false;
+        c2.virada = false;
+        memEstado.travado = false;
+        renderMem();
+      }, 800);
+    }
+  });
+
+  montarMemTabuleiro();
+  var btnMemNovo = document.getElementById('btn-mem-novo');
+  if (btnMemNovo) btnMemNovo.addEventListener('click', novoJogoMem);
+  var btnMemJogarNovamente = document.getElementById('btn-mem-jogar-novamente');
+  if (btnMemJogarNovamente) btnMemJogarNovamente.addEventListener('click', novoJogoMem);
+
+  // Exposto para o harness de teste da lógica (Node).
+  if (typeof window !== 'undefined') {
+    window.__baralhoMemTest = {
+      criarBaralhoMemoria: criarBaralhoMemoria,
+      saoParMemoria: saoParMemoria,
+      idDaCartaMemoria: idDaCartaMemoria,
+      novoJogo: novoJogoMem,
+      estado: function () { return memEstado; }
+    };
+  }
+
+  // ---- Blackjack — etapa 3 ----
+  // Contra o computador, sem física. Ás vale 11 ou 1 (o melhor para a mão),
+  // J/Q/K valem 10. A 2ª carta do dealer fica virada para baixo até o
+  // jogador parar. O dealer compra até 17. 1 movimento por rodada (contado
+  // ao distribuir). Vitória +10, empate +5, derrota 0, blackjack natural
+  // (21 com as 2 primeiras cartas) +15. Os pontos acumulam entre rodadas;
+  // trocar de modo zera o placar (ver switchMode).
+  var bjEl = document.getElementById('blackjack');
+  var bjArea = document.getElementById('bj-area');
+  var bjCartasJogadorEl = document.getElementById('bj-cartas-jogador');
+  var bjCartasDealerEl = document.getElementById('bj-cartas-dealer');
+  var bjSomaJogadorEl = document.getElementById('bj-soma-jogador');
+  var bjSomaDealerEl = document.getElementById('bj-soma-dealer');
+  var bjResultadoEl = document.getElementById('bj-resultado');
+  var btnBjPedir = document.getElementById('btn-bj-pedir');
+  var btnBjParar = document.getElementById('btn-bj-parar');
+  var btnBjNova = document.getElementById('btn-bj-nova');
+
+  var bjEstado = null; // { baralho: [ids], jogador: [ids], dealer: [ids], dealerOculta: bool, fase: 'jogando'|'fim' }
+
+  function valorCartaBJ(carta) {
+    if (carta.valor === 'A') return 11;
+    if (carta.valor === 'J' || carta.valor === 'Q' || carta.valor === 'K') return 10;
+    return parseInt(carta.valor, 10);
+  }
+  // Soma da mão com Ás valendo 11 ou 1: soma tudo com 11 e, enquanto
+  // estourar e houver Ás valendo 11, converte um Ás para 1 (-10).
+  function valorMaoBJ(cartasMao) {
+    var soma = 0, ases = 0;
+    cartasMao.forEach(function (c) {
+      soma += valorCartaBJ(c);
+      if (c.valor === 'A') ases++;
+    });
+    while (soma > 21 && ases > 0) { soma -= 10; ases--; }
+    return soma;
+  }
+  function resultadoBlackjack(somaJogador, somaDealer) {
+    if (somaJogador > 21) return 'derrota';
+    if (somaDealer > 21) return 'vitoria';
+    if (somaJogador > somaDealer) return 'vitoria';
+    if (somaJogador < somaDealer) return 'derrota';
+    return 'empate';
+  }
+  function dealerDeveComprar(somaDealer) { return somaDealer < 17; }
+
+  function renderMaoBJ(container, ids, ocultaSegunda) {
+    if (!container) return;
+    container.innerHTML = '';
+    ids.forEach(function (id, i) {
+      var carta = cartaPorId(id);
+      var el = document.createElement('div');
+      el.className = 'bj-carta' + ((ocultaSegunda && i === 1) ? ' verso' : '');
+      el.dataset.id = id;
+      el.innerHTML = htmlCartaInner(carta);
+      container.appendChild(el);
+    });
+  }
+
+  function renderBJ() {
+    if (!bjEstado) return;
+    renderMaoBJ(bjCartasJogadorEl, bjEstado.jogador, false);
+    renderMaoBJ(bjCartasDealerEl, bjEstado.dealer, bjEstado.dealerOculta);
+    var somaJ = valorMaoBJ(bjEstado.jogador.map(cartaPorId));
+    if (bjSomaJogadorEl) bjSomaJogadorEl.textContent = String(somaJ);
+    if (bjSomaDealerEl) {
+      if (bjEstado.dealerOculta && bjEstado.dealer.length > 1) {
+        // Só a 1ª carta do dealer está visível: mostra o valor dela + "?".
+        bjSomaDealerEl.textContent = valorCartaBJ(cartaPorId(bjEstado.dealer[0])) + ' + ?';
+      } else {
+        bjSomaDealerEl.textContent = String(valorMaoBJ(bjEstado.dealer.map(cartaPorId)));
+      }
+    }
+    var emJogo = bjEstado.fase === 'jogando';
+    if (btnBjPedir) btnBjPedir.disabled = !emJogo;
+    if (btnBjParar) btnBjParar.disabled = !emJogo;
+  }
+
+  function finalizarRodadaBJ(resultado, texto, natural) {
+    bjEstado.fase = 'fim';
+    if (resultado === 'vitoria') {
+      pontos += natural ? 15 : 10;
+      somVitoria();
+    } else if (resultado === 'empate') {
+      pontos += 5;
+    }
+    atualizarPlacar();
+    if (bjResultadoEl) bjResultadoEl.textContent = texto;
+  }
+
+  function novaRodadaBJ() {
+    // A "Nova rodada" não zera o placar: os pontos acumulam entre rodadas.
+    var baralho = embaralharIds();
+    bjEstado = {
+      baralho: baralho,
+      jogador: [baralho.pop(), baralho.pop()],
+      dealer: [baralho.pop(), baralho.pop()],
+      dealerOculta: true,
+      fase: 'jogando'
+    };
+    if (bjResultadoEl) bjResultadoEl.textContent = '';
+    contarMovimento(); // 1 movimento por rodada
+    ajustarAreaJogo(bjArea);
+    // Blackjack natural: 21 com as 2 primeiras cartas.
+    var somaJ = valorMaoBJ(bjEstado.jogador.map(cartaPorId));
+    var somaD = valorMaoBJ(bjEstado.dealer.map(cartaPorId));
+    if (somaJ === 21 || somaD === 21) {
+      bjEstado.dealerOculta = false;
+      if (somaJ === 21 && somaD === 21) {
+        finalizarRodadaBJ('empate', 'Empate — blackjack dos dois lados! +5 pontos', false);
+      } else if (somaJ === 21) {
+        finalizarRodadaBJ('vitoria', 'Blackjack! 21 com as duas primeiras cartas. +15 pontos', true);
+      } else {
+        finalizarRodadaBJ('derrota', 'O dealer fez blackjack. Você perdeu.', false);
+      }
+    }
+    renderBJ();
+  }
+
+  function pedirCartaBJ() {
+    if (!bjEstado || bjEstado.fase !== 'jogando') return;
+    ctxAudio();
+    bjEstado.jogador.push(bjEstado.baralho.pop());
+    somVirar();
+    var somaJ = valorMaoBJ(bjEstado.jogador.map(cartaPorId));
+    if (somaJ > 21) {
+      bjEstado.dealerOculta = false;
+      finalizarRodadaBJ('derrota', 'Você estourou com ' + somaJ + '. Você perdeu.', false);
+      renderBJ();
+    } else if (somaJ === 21) {
+      pararBJ(); // 21: não há mais o que pedir — para automaticamente
+    } else {
+      renderBJ();
+    }
+  }
+
+  function pararBJ() {
+    if (!bjEstado || bjEstado.fase !== 'jogando') return;
+    ctxAudio();
+    bjEstado.dealerOculta = false;
+    var somaD = valorMaoBJ(bjEstado.dealer.map(cartaPorId));
+    while (dealerDeveComprar(somaD)) {
+      bjEstado.dealer.push(bjEstado.baralho.pop());
+      somaD = valorMaoBJ(bjEstado.dealer.map(cartaPorId));
+    }
+    var somaJ = valorMaoBJ(bjEstado.jogador.map(cartaPorId));
+    var resultado = resultadoBlackjack(somaJ, somaD);
+    var texto;
+    if (resultado === 'vitoria') {
+      texto = somaD > 21
+        ? 'O dealer estourou com ' + somaD + '. Você venceu! +10 pontos'
+        : 'Você venceu! ' + somaJ + ' contra ' + somaD + '. +10 pontos';
+    } else if (resultado === 'empate') {
+      texto = 'Empate com ' + somaJ + '. +5 pontos';
+    } else {
+      texto = 'O dealer venceu com ' + somaD + ' contra ' + somaJ + '. Você perdeu.';
+    }
+    finalizarRodadaBJ(resultado, texto, false);
+    renderBJ();
+  }
+
+  if (btnBjPedir) btnBjPedir.addEventListener('click', pedirCartaBJ);
+  if (btnBjParar) btnBjParar.addEventListener('click', pararBJ);
+  if (btnBjNova) btnBjNova.addEventListener('click', novaRodadaBJ);
+
+  // Exposto para o harness de teste da lógica (Node).
+  if (typeof window !== 'undefined') {
+    window.__baralhoBJTest = {
+      valorCartaBJ: valorCartaBJ,
+      valorMaoBJ: valorMaoBJ,
+      resultadoBlackjack: resultadoBlackjack,
+      dealerDeveComprar: dealerDeveComprar,
+      novaRodada: novaRodadaBJ,
+      pedir: pedirCartaBJ,
+      parar: pararBJ,
+      estado: function () { return bjEstado; }
+    };
+  }
+
   // ---- Loop principal: física + sincronização com o DOM ----
   function loop() {
     Engine.update(engine, 1000 / 60);
@@ -1473,6 +1807,8 @@
     resizeTimer = setTimeout(function () {
       construirParedes();
       if (modoAtual === 'paciencia') renderSol();
+      else if (modoAtual === 'memoria') ajustarAreaJogo(memArea);
+      else if (modoAtual === 'blackjack') ajustarAreaJogo(bjArea);
     }, 150);
   });
 })();

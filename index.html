@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="description" content="Baralho interativo com física e Paciência (Klondike): as 52 cartas sobre a mesa. Arraste cartas, segure Ctrl para mover o baralho todo, embaralhe e recolha — ou jogue Paciência.">
+  <meta name="description" content="Baralho interativo com física, Paciência (Klondike), Memória e Blackjack: as 52 cartas sobre a mesa. Arraste cartas, segure Ctrl para mover o baralho todo, embaralhe e recolha — ou jogue Paciência, Memória e Blackjack.">
   <title>Baralho Interativo — Wandrey Warley</title>
   <link rel="stylesheet" href="./css/style.css">
 </head>
@@ -14,8 +14,8 @@
     <div class="modos" role="group" aria-label="Modo de jogo">
       <button type="button" class="modo ativo" data-modo="livre" aria-pressed="true">Livre</button>
       <button type="button" class="modo" data-modo="paciencia" aria-pressed="false">Paciência</button>
-      <button type="button" class="modo" data-modo="memoria" disabled>Memória (em breve)</button>
-      <button type="button" class="modo" data-modo="blackjack" disabled>Blackjack (em breve)</button>
+      <button type="button" class="modo" data-modo="memoria" aria-pressed="false">Memória</button>
+      <button type="button" class="modo" data-modo="blackjack" aria-pressed="false">Blackjack</button>
     </div>
     <div class="placar" aria-live="polite">
       <span>Pontos: <strong id="placar-pontos">0</strong></span>
@@ -52,6 +52,45 @@
 
   <!-- Lupa: mostra a carta ampliada ao segurá-la parada por ~450ms -->
   <div id="lupa" aria-hidden="true"><div class="lupa-carta" id="lupa-carta"></div></div>
+
+  <!-- Memória: grade de 24 cartas (12 pares), sem física. As cartas são
+       criadas e posicionadas pelo JavaScript. -->
+  <div id="memoria" hidden>
+    <div class="mem-area" id="mem-area"></div>
+    <div class="sol-rodape">
+      <button type="button" id="btn-mem-novo">Novo jogo</button>
+      <span class="sol-dica">Encontre os 12 pares: mesmo valor, um de naipe vermelho e um de naipe preto &bull; Par encontrado vale +10 pontos &bull; 1 movimento por tentativa</span>
+    </div>
+    <div class="sol-vitoria" id="mem-vitoria" hidden>
+      <div class="sol-vitoria-caixa">
+        <h2>Você venceu!</h2>
+        <p>Você encontrou os 12 pares com <strong id="mem-pontos-vitoria">0</strong> pontos.</p>
+        <button type="button" id="btn-mem-jogar-novamente">Jogar novamente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blackjack: mesa com as mãos do jogador e do dealer, sem física.
+       As cartas são criadas pelo JavaScript. -->
+  <div id="blackjack" hidden>
+    <div class="bj-area" id="bj-area">
+      <div class="bj-mao">
+        <h2>Dealer <span class="bj-soma" id="bj-soma-dealer"></span></h2>
+        <div class="bj-cartas" id="bj-cartas-dealer"></div>
+      </div>
+      <p class="bj-resultado" id="bj-resultado" aria-live="polite"></p>
+      <div class="bj-mao">
+        <h2>Você <span class="bj-soma" id="bj-soma-jogador"></span></h2>
+        <div class="bj-cartas" id="bj-cartas-jogador"></div>
+      </div>
+    </div>
+    <div class="sol-rodape">
+      <button type="button" id="btn-bj-pedir">Pedir carta</button>
+      <button type="button" id="btn-bj-parar">Parar</button>
+      <button type="button" id="btn-bj-nova">Nova rodada</button>
+      <span class="sol-dica">Ás vale 11 ou 1 &bull; O dealer compra até 17 &bull; Vitória +10, empate +5, blackjack natural +15 &bull; 1 movimento por rodada</span>
+    </div>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
   <script src="./js/app.js"></script>

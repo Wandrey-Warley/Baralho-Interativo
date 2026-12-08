@@ -450,3 +450,135 @@ body.mesa-feltro {
   .sol-zona-rotulo { font-size: 0.85rem; }
   .sol-rodape button { padding: 0.45rem 0.8rem; font-size: 0.82rem; }
 }
+
+/* ---- Memória ---- */
+/* Grade de 24 cartas, sem física: 6 colunas no computador, 4 no celular.
+   As cartas (.mem-carta) ficam na grade; o tamanho vem daqui, e o
+   preenchimento superior é calculado pelo JavaScript (altura da barra). */
+#memoria {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  touch-action: none;
+}
+
+.mem-area {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: center;
+  align-content: start;
+  gap: 8px;
+  touch-action: manipulation;
+}
+
+.mem-carta {
+  position: relative;
+  width: 84px;
+  height: 118px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mem-carta .carta-inner { transform: rotateY(0deg); }
+.mem-carta.verso .carta-inner { transform: rotateY(180deg); }
+
+/* Par encontrado: brilho dourado, fica virado para cima. */
+.mem-carta.encontrada .face {
+  outline: 3px solid #ffeb3b;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px rgba(255, 235, 59, 0.35), 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Blackjack ---- */
+/* Mesa com as duas mãos, sem física: as cartas (.bj-carta) ficam lado a
+   lado com uma pequena sobreposição, e o preenchimento superior é calculado
+   pelo JavaScript (altura da barra). */
+#blackjack {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  touch-action: none;
+}
+
+.bj-area {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.bj-mao { text-align: center; }
+.bj-mao h2 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+
+.bj-soma {
+  display: inline-block;
+  min-width: 2.2rem;
+  margin-left: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #c8ff00;
+  font-size: 0.95rem;
+}
+
+.bj-cartas {
+  display: flex;
+  justify-content: center;
+  min-height: 106px;
+}
+
+.bj-carta {
+  position: relative;
+  width: 76px;
+  height: 106px;
+  margin-left: -22px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bj-carta:first-child { margin-left: 0; }
+
+.bj-carta .carta-inner { transform: rotateY(0deg); }
+.bj-carta.verso .carta-inner { transform: rotateY(180deg); }
+.bj-carta .canto .valor { font-size: 0.95rem; }
+.bj-carta .canto .naipe { font-size: 0.85rem; }
+.bj-carta .centro { font-size: 1.8rem; }
+.bj-carta .verso-naipes { font-size: 1rem; }
+
+.bj-resultado {
+  margin: 0;
+  min-height: 1.6rem;
+  font-size: 1.25rem;
+  font-weight: bold;
+  color: #c8ff00;
+  text-align: center;
+}
+
+/* Telas pequenas: Memória com 4 colunas e cartas menores; Blackjack com
+   cartas menores. */
+@media (max-width: 640px) {
+  .mem-area { grid-template-columns: repeat(4, auto); gap: 6px; }
+  .mem-carta { width: 64px; height: 90px; }
+  .mem-carta .canto .valor { font-size: 0.85rem; }
+  .mem-carta .canto .naipe { font-size: 0.75rem; }
+  .mem-carta .centro { font-size: 1.5rem; }
+  .mem-carta .verso-naipes { font-size: 0.8rem; gap: 1px 5px; }
+  .bj-carta { width: 58px; height: 81px; margin-left: -16px; }
+  .bj-cartas { min-height: 81px; }
+  .bj-carta .canto .valor { font-size: 0.75rem; }
+  .bj-carta .canto .naipe { font-size: 0.7rem; }
+  .bj-carta .centro { font-size: 1.3rem; }
+  .bj-carta .verso-naipes { font-size: 0.75rem; }
+  .bj-resultado { font-size: 1.05rem; }
+}
