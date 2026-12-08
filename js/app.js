@@ -2,11 +2,21 @@
 // Sem gravidade: as cartas deslizam, giram e quicam nas bordas.
 // Arraste uma carta com o mouse/toque; segure Ctrl e arraste para mover o
 // baralho todo (as cartas que ainda estão no monte). Duplo clique vira a carta.
+// Solte uma carta sobre outra para empilhar: ela encaixa em cima da pilha.
+//
+// PILHAS — por que existem: 52 corpos do Matter.js empilhados exatamente no
+// mesmo ponto se empurram uns aos outros e EXPLODEM pela tela (foi o que
+// aconteceu na primeira versão). Por isso as cartas de uma mesma pilha
+// compartilham um "grupo de colisão" negativo do Matter.js (corpos com o
+// mesmo grupo negativo nunca colidem entre si) e só voltam a colidir
+// normalmente quando saem da pilha. A pilha é, na prática, um monte de
+// cartas no mesmo lugar, com um pequeno deslocamento visual entre elas.
 
 (function () {
   'use strict';
 
   var mesa = document.getElementById('mesa');
+  var topoEl = document.querySelector('.topo');
 
   if (typeof Matter === 'undefined') {
     mesa.innerHTML = '<p style="padding:2rem">Não foi possível carregar o Matter.js. Verifique a conexão e recarregue a página.</p>';
@@ -21,14 +31,20 @@
   var Query = Matter.Query;
 
   // ---- Tamanho das cartas (responsivo) ----
+  // No celular as cartas eram grandes demais (mínimo de 58px) e o baralho
+  // inteiro cobria a mesa: agora o mínimo é 50px, para sobrar espaço livre.
   function tamanhoCarta() {
-    var w = Math.max(58, Math.min(88, window.innerWidth * 0.085));
+    var w = Math.max(50, Math.min(88, window.innerWidth * 0.13));
     return { w: Math.round(w), h: Math.round(w * 1.4) };
   }
 
   var TAM = tamanhoCarta();
   document.documentElement.style.setProperty('--cw', TAM.w + 'px');
   document.documentElement.style.setProperty('--ch', TAM.h + 'px');
+
+  function alturaTopo() {
+    return topoEl ? topoEl.offsetHeight : 70;
+  }
 
   // ---- Motor de física: vista de cima, sem gravidade ----
   var engine = Engine.create();
@@ -37,19 +53,22 @@
   var world = engine.world;
 
   // Paredes nas bordas da tela, para as cartas quicarem sem sair da mesa.
+  // A parede de cima fica logo abaixo da barra superior, para nenhuma carta
+  // se esconder atrás dela.
   var paredes = [];
   function construirParedes() {
     paredes.forEach(function (p) { Composite.remove(world, p); });
     paredes = [];
     var w = window.innerWidth;
     var h = window.innerHeight;
+    var topoH = alturaTopo();
     var g = 120; // espessura da parede (fica fora da tela)
     var opts = { isStatic: true, friction: 0.1, restitution: 0.6 };
     paredes = [
-      Bodies.rectangle(w / 2, -g / 2, w + g * 2, g, opts),       // topo
-      Bodies.rectangle(w / 2, h + g / 2, w + g * 2, g, opts),    // base
-      Bodies.rectangle(-g / 2, h / 2, g, h + g * 2, opts),       // esquerda
-      Bodies.rectangle(w + g / 2, h / 2, g, h + g * 2, opts)     // direita
+      Bodies.rectangle(w / 2, topoH - g / 2, w + g * 2, g, opts), // topo (abaixo da barra)
+      Bodies.rectangle(w / 2, h + g / 2, w + g * 2, g, opts),     // base
+      Bodies.rectangle(-g / 2, h / 2, g, h + g * 2, opts),        // esquerda
+      Bodies.rectangle(w + g / 2, h / 2, g, h + g * 2, opts)      // direita
     ];
     paredes.forEach(function (p) { Composite.add(world, p); });
   }
@@ -64,11 +83,26 @@
   ];
   var VALORES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
-  var cartas = []; // { id, valor, naipe, corpo, el, noMonte, z }
+  var cartas = []; // { id, valor, naipe, corpo, el, noMonte, pileId, z }
   var topZ = 100;
 
+  // Pilhas: id -> { grupo } (grupo de colisão negativo do Matter.js).
+  // Todas as cartas de uma pilha compartilham o grupo e, por isso, não
+  // colidem entre si — é o que permite empilhar sem explodir o monte.
+  var pilhas = {};
+  var pilhaSeq = 0;
+
+  function novaPilha() {
+    var id = 'p' + (++pilhaSeq);
+    pilhas[id] = { grupo: Body.nextGroup(true) };
+    return id;
+  }
+
   function centroMesa() {
-    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    return {
+      x: window.innerWidth / 2,
+      y: (alturaTopo() + window.innerHeight) / 2
+    };
   }
 
   function criarCartaEl(carta) {
@@ -90,30 +124,114 @@
     return el;
   }
 
+  // ---- Pilhas: utilidades ----
+  function cartasDaPilha(pileId) {
+    return cartas
+      .filter(function (c) { return c.pileId === pileId; })
+      .sort(function (a, b) { return a.z - b.z; });
+  }
+
+  function topoDaPilha(pileId) {
+    var lista = cartasDaPilha(pileId);
+    return lista.length ? lista[lista.length - 1] : null;
+  }
+
+  // Pequeno deslocamento visual de uma carta dentro da pilha (a borda das
+  // cartas de baixo aparece um pouco — é por essa borda que dá para pegar
+  // a pilha inteira arrastando uma carta que não é a de cima).
+  function deslocamentoNaPilha(n) {
+    return {
+      x: ((n % 13) - 6) * 0.9,
+      y: (Math.floor(n / 13) - 1.5) * 0.9,
+      angulo: ((n % 7) - 3) * 0.012
+    };
+  }
+
+  // Tira uma carta da pilha dela: volta a colidir normalmente com as outras.
+  function destacarDaPilha(carta) {
+    if (!carta.pileId) return;
+    var pid = carta.pileId;
+    carta.pileId = null;
+    carta.noMonte = false;
+    carta.corpo.collisionFilter.group = 0;
+    if (!cartasDaPilha(pid).length) delete pilhas[pid];
+  }
+
+  // Encaixa uma carta em cima da pilha da carta-alvo (ou cria uma pilha nova
+  // com as duas, se o alvo estiver solto). A carta fica alinhada à de baixo,
+  // por cima dela, e passa a fazer parte da pilha.
+  function empilharSobre(carta, alvo) {
+    var pid;
+    var n;
+    if (alvo.pileId) {
+      pid = alvo.pileId;
+      n = cartasDaPilha(pid).length;
+    } else {
+      pid = novaPilha();
+      alvo.pileId = pid;
+      alvo.noMonte = false;
+      alvo.corpo.collisionFilter.group = pilhas[pid].grupo;
+      n = 1;
+    }
+    var topo = topoDaPilha(pid);
+    var d = deslocamentoNaPilha(n);
+    carta.pileId = pid;
+    carta.noMonte = (pid === 'monte');
+    carta.corpo.collisionFilter.group = pilhas[pid].grupo;
+    carta.z = ++topZ;
+    Body.setPosition(carta.corpo, {
+      x: topo.corpo.position.x + d.x,
+      y: topo.corpo.position.y + d.y
+    });
+    Body.setAngle(carta.corpo, topo.corpo.angle + d.angulo);
+    Body.setVelocity(carta.corpo, { x: 0, y: 0 });
+    Body.setAngularVelocity(carta.corpo, 0);
+  }
+
+  // Procura uma carta para empilhar em cima da carta solta: a carta de cima
+  // que estiver sob o PONTO ONDE O USUÁRIO SOLTOU (posição do ponteiro).
+  // Usa o ponteiro, e não o centro da carta arrastada, porque a mola do
+  // arraste faz a carta ficar um pouco atrás do dedo/mouse — e a intenção
+  // de quem solta é o lugar onde o ponteiro está, sobre a outra carta.
+  function alvoParaEmpilhar(carta, ponto) {
+    var achados = Query.point(corpos(), ponto).filter(function (b) {
+      return b.cartaRef !== carta;
+    });
+    if (!achados.length) return null;
+    achados.sort(function (a, b) { return b.cartaRef.z - a.cartaRef.z; });
+    return achados[0].cartaRef;
+  }
+
   function montarBaralho() {
     var c = centroMesa();
+    var grupoMonte = Body.nextGroup(true);
+    pilhas['monte'] = { grupo: grupoMonte };
     var id = 0;
     NAIPES.forEach(function (naipe) {
       VALORES.forEach(function (valor) {
+        var d = deslocamentoNaPilha(id);
         var carta = {
           id: id,
           valor: valor,
           naipe: naipe,
           noMonte: true,
+          pileId: 'monte',
           z: id + 1
         };
-        // Monte no centro, com um pequeno deslocamento/ângulo aleatório
-        // para parecer um baralho de verdade empilhado.
+        // Monte no centro, com um pequeno deslocamento/ângulo por carta.
+        // Como todas compartilham o grupo de colisão do monte, elas NÃO se
+        // empurram — o monte fica parado no centro, com a mesa livre ao redor.
         carta.corpo = Bodies.rectangle(
-          c.x + (Math.random() - 0.5) * 10,
-          c.y + (Math.random() - 0.5) * 10,
+          c.x + d.x,
+          c.y + d.y,
           TAM.w, TAM.h,
           {
-            angle: (Math.random() - 0.5) * 0.3,
+            angle: d.angulo,
             friction: 0.15,
             frictionAir: 0.03,
             restitution: 0.35,
-            density: 0.001
+            density: 0.001,
+            collisionFilter: { group: grupoMonte }
           }
         );
         carta.corpo.cartaRef = carta;
@@ -139,7 +257,8 @@
   }
 
   // ---- Arraste ----
-  var arraste = null; // { tipo: 'carta'|'monte', cartas: [...], restricao, ultimoX, ultimoY, vx, vy, moveu }
+  var arraste = null; // { tipo: 'carta'|'pilha', cartas: [...], restricao, ultimoX, ultimoY, vx, vy, moveu }
+  var recolhendo = false;
 
   function posPonteiro(e) {
     return { x: e.clientX, y: e.clientY };
@@ -158,14 +277,18 @@
     e.preventDefault();
     recolhendo = false;
 
-    var monte = cartas.filter(function (c) { return c.noMonte; });
-    if (e.ctrlKey && carta.noMonte && monte.length > 1) {
-      // Ctrl + arrastar sobre o monte: move o baralho todo junto.
-      arraste = { tipo: 'monte', cartas: monte.slice(), ultimoX: p.x, ultimoY: p.y, vx: 0, vy: 0, moveu: false };
-      monte.forEach(function (c) { trazerParaFrente(c); c.el.classList.add('arrastando'); });
+    var pilha = carta.pileId ? cartasDaPilha(carta.pileId) : null;
+    var ehTopo = !pilha || topoDaPilha(carta.pileId) === carta;
+
+    if (pilha && pilha.length > 1 && (e.ctrlKey || !ehTopo)) {
+      // Ctrl + arrastar, ou arrastar uma carta que não é a de cima da pilha
+      // (pegando pela borda que aparece): move a pilha toda junta.
+      arraste = { tipo: 'pilha', cartas: pilha.slice(), ultimoX: p.x, ultimoY: p.y, vx: 0, vy: 0, moveu: false };
+      pilha.forEach(function (c) { trazerParaFrente(c); c.el.classList.add('arrastando'); });
     } else {
-      // Arraste de uma carta só: mola entre o ponteiro e a carta (dá inércia ao soltar).
-      carta.noMonte = false;
+      // Arraste de uma carta só: ela sai da pilha e volta a colidir
+      // normalmente; a mola entre o ponteiro e a carta dá inércia ao soltar.
+      if (pilha) destacarDaPilha(carta);
       trazerParaFrente(carta);
       carta.el.classList.add('arrastando');
       var restricao = Constraint.create({
@@ -190,8 +313,8 @@
     arraste.vx = Math.max(-30, Math.min(30, dx));
     arraste.vy = Math.max(-30, Math.min(30, dy));
 
-    if (arraste.tipo === 'monte') {
-      // Move todas as cartas do monte juntas, mantendo o deslocamento relativo.
+    if (arraste.tipo === 'pilha') {
+      // Move todas as cartas da pilha juntas, mantendo o deslocamento relativo.
       arraste.cartas.forEach(function (c) {
         Body.setPosition(c.corpo, { x: c.corpo.position.x + dx, y: c.corpo.position.y + dy });
         Body.setVelocity(c.corpo, { x: arraste.vx, y: arraste.vy });
@@ -208,11 +331,18 @@
   function fimArraste() {
     if (!arraste) return;
     if (arraste.tipo === 'carta' && arraste.restricao) {
-      // Soltar com inércia: a carta continua deslizando com a velocidade do arraste.
-      Body.setVelocity(arraste.cartas[0].corpo, { x: arraste.vx, y: arraste.vy });
+      var carta = arraste.cartas[0];
       Composite.remove(world, arraste.restricao);
+      // Soltou sobre outra carta? Encaixa em cima dela (empilha).
+      // Se não, solta com inércia: a carta continua deslizando.
+      var alvo = alvoParaEmpilhar(carta, { x: arraste.ultimoX, y: arraste.ultimoY });
+      if (alvo) {
+        empilharSobre(carta, alvo);
+      } else {
+        Body.setVelocity(carta.corpo, { x: arraste.vx, y: arraste.vy });
+      }
     }
-    // No arraste do monte, a velocidade já foi aplicada a cada movimento.
+    // No arraste de pilha, a velocidade já foi aplicada a cada movimento.
     arraste.cartas.forEach(function (c) { c.el.classList.remove('arrastando'); });
     arraste = null;
   }
@@ -228,7 +358,9 @@
   });
   mesa.addEventListener('pointerup', function (e) {
     var el = e.target.closest ? e.target.closest('.carta') : null;
-    if (!el || arraste) return;
+    // Um toque simples (sem arrastar) conta para o toque duplo — por isso
+    // só ignora quando houve arraste de verdade.
+    if (!el || (arraste && arraste.moveu)) return;
     var agora = Date.now();
     if (agora - ultimoToque.tempo < 320 && ultimoToque.id === el.dataset.id) {
       el.classList.toggle('verso');
@@ -239,24 +371,32 @@
   });
 
   // ---- Embaralhar: espalha as cartas pela mesa, viradas para cima ----
-  var recolhendo = false;
-
+  // Com margens nas bordas e numa área menor que a tela, para sempre sobrar
+  // espaço livre na mesa — antes as cartas cobriam a tela inteira.
   document.getElementById('btn-embaralhar').addEventListener('click', function () {
     recolhendo = false;
-    var margem = 70;
+    pilhas = {};
     var w = window.innerWidth;
     var h = window.innerHeight;
+    var topoH = alturaTopo();
+    var margemX = Math.max(TAM.w, w * 0.10);
+    var minY = topoH + TAM.h / 2 + 12;
+    var maxY = h - TAM.h / 2 - 12;
+    var minX = margemX;
+    var maxX = w - margemX;
     cartas.forEach(function (c, i) {
       c.noMonte = false;
+      c.pileId = null;
+      c.corpo.collisionFilter.group = 0;
       c.el.classList.remove('verso'); // espalha viradas para cima, para ver o baralho
       c.z = i + 1;
       Body.setPosition(c.corpo, {
-        x: margem + Math.random() * Math.max(50, w - margem * 2),
-        y: margem + 60 + Math.random() * Math.max(50, h - margem * 2 - 60)
+        x: minX + Math.random() * Math.max(50, maxX - minX),
+        y: minY + Math.random() * Math.max(50, maxY - minY)
       });
       Body.setAngle(c.corpo, (Math.random() - 0.5) * Math.PI * 2);
       var ang = Math.random() * Math.PI * 2;
-      var vel = 6 + Math.random() * 9;
+      var vel = 4 + Math.random() * 5;
       Body.setVelocity(c.corpo, { x: Math.cos(ang) * vel, y: Math.sin(ang) * vel });
       Body.setAngularVelocity(c.corpo, (Math.random() - 0.5) * 0.4);
     });
@@ -273,9 +413,10 @@
     var c = centroMesa();
     var todasNoLugar = true;
     cartas.forEach(function (carta, i) {
-      var alvoX = c.x + ((i % 13) - 6) * 1.5;
-      var alvoY = c.y + (Math.floor(i / 13) - 1.5) * 1.5;
-      var alvoAng = ((i % 7) - 3) * 0.02;
+      var d = deslocamentoNaPilha(i);
+      var alvoX = c.x + d.x;
+      var alvoY = c.y + d.y;
+      var alvoAng = d.angulo;
       var dx = alvoX - carta.corpo.position.x;
       var dy = alvoY - carta.corpo.position.y;
       var dist = Math.sqrt(dx * dx + dy * dy);
@@ -292,8 +433,14 @@
     });
     if (todasNoLugar) {
       recolhendo = false;
+      // De volta ao monte: todas compartilham o grupo de colisão do monte,
+      // para ficarem empilhadas sem se empurrar.
+      var grupoMonte = Body.nextGroup(true);
+      pilhas = { monte: { grupo: grupoMonte } };
       cartas.forEach(function (carta, i) {
         carta.noMonte = true;
+        carta.pileId = 'monte';
+        carta.corpo.collisionFilter.group = grupoMonte;
         carta.z = i + 1;
         carta.el.classList.add('verso');
       });
