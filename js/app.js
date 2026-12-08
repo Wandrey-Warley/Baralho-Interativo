@@ -195,6 +195,49 @@
     if (!cartasDaPilha(pid).length) delete pilhas[pid];
   }
 
+  // Colisão suspensa durante o arraste: guarda a máscara original de cada
+  // corpo e zera (não colide com nada). Sem isso, a carta arrastada puxada
+  // pela mola atravessa o monte empurrando as outras como um arado — e
+  // arrastar a carta do topo espalhava o baralho pela mesa. A colisão
+  // volta no fim do arraste (ver restaurarColisao, em fimArraste).
+  var colisaoSuspensa = [];
+  function suspenderColisao(corpo) {
+    for (var i = 0; i < colisaoSuspensa.length; i++) {
+      if (colisaoSuspensa[i].corpo === corpo) return;
+    }
+    colisaoSuspensa.push({ corpo: corpo, mascara: corpo.collisionFilter.mask });
+    corpo.collisionFilter.mask = 0;
+  }
+  function restaurarColisao() {
+    colisaoSuspensa.forEach(function (item) {
+      item.corpo.collisionFilter.mask = item.mascara;
+    });
+    colisaoSuspensa.length = 0;
+  }
+
+  // Volta as cartas arrastadas exatamente para onde estavam antes do
+  // arraste (posição, ângulo, pilha e grupo), usando o snapshot tirado
+  // no pointerdown. Usado quando o gesto foi só um clique, sem movimento
+  // (ver fimArraste): sem isso, a carta ficaria sobreposta ao monte com
+  // a colisão ligada e o motor a separaria, espalhando o monte.
+  function restaurarArrasteSemMovimento(arraste) {
+    if (!snapshotAntesArraste) return;
+    var porId = {};
+    snapshotAntesArraste.cartas.forEach(function (s) { porId[s.id] = s; });
+    arraste.cartas.forEach(function (carta) {
+      var s = porId[carta.id];
+      if (!s) return;
+      carta.pileId = s.pileId;
+      carta.noMonte = s.noMonte;
+      carta.corpo.collisionFilter.group = s.grupo;
+      if (s.pileId && !pilhas[s.pileId]) pilhas[s.pileId] = { grupo: s.grupo };
+      Body.setPosition(carta.corpo, { x: s.x, y: s.y });
+      Body.setAngle(carta.corpo, s.angulo);
+      Body.setVelocity(carta.corpo, { x: 0, y: 0 });
+      Body.setAngularVelocity(carta.corpo, 0);
+    });
+  }
+
   // Encaixa uma carta em cima da pilha da carta-alvo (ou cria uma pilha nova
   // com as duas, se o alvo estiver solto). A carta fica alinhada à de baixo,
   // por cima dela, e passa a fazer parte da pilha.
@@ -673,7 +716,7 @@
     if (pilhas[origemId]) arrastada.corpo.collisionFilter.group = pilhas[origemId].grupo;
     var completa = pilha.slice();
     if (completa.indexOf(arrastada) === -1) completa.push(arrastada);
-    completa.forEach(function (c) { trazerParaFrente(c); c.el.classList.add('arrastando'); });
+    completa.forEach(function (c) { trazerParaFrente(c); c.el.classList.add('arrastando'); suspenderColisao(c.corpo); });
     arraste = {
       tipo: 'pilha', cartas: completa,
       ultimoX: p.x, ultimoY: p.y, vx: 0, vy: 0,
@@ -705,6 +748,7 @@
       var lista = Object.keys(selecionadas).map(function (id) { return selecionadas[id]; });
       lista.forEach(function (c) {
         if (c.pileId) destacarDaPilha(c);
+        suspenderColisao(c.corpo);
         trazerParaFrente(c);
         c.el.classList.add('arrastando');
       });
@@ -728,19 +772,22 @@
         ultimoX: p.x, ultimoY: p.y, vx: 0, vy: 0, moveu: false,
         pointerId: e.pointerId, pilhaOrigemId: carta.pileId
       };
-      pilha.forEach(function (c) { trazerParaFrente(c); c.el.classList.add('arrastando'); });
+      pilha.forEach(function (c) { trazerParaFrente(c); c.el.classList.add('arrastando'); suspenderColisao(c.corpo); });
     } else {
       // Arraste de uma carta só: ela sai da pilha e volta a colidir
       // normalmente; a mola entre o ponteiro e a carta dá inércia ao soltar.
       // Guarda a pilha de origem: se um segundo dedo tocar o monte, o
       // arraste vira arraste da pilha toda (ver tentarConverterDoisDedos).
+      // A colisão fica suspensa durante o arraste: sem isso a carta
+      // arrastada empurra o monte e espalha o baralho.
       var pilhaOrigemId = carta.pileId;
       if (pilha) destacarDaPilha(carta);
+      suspenderColisao(carta.corpo);
       trazerParaFrente(carta);
       carta.el.classList.add('arrastando');
       var restricao = Constraint.create({
         pointA: { x: p.x, y: p.y },
-        body: carta.corpo,
+        bodyB: carta.corpo,
         pointB: { x: 0, y: 0 },
         stiffness: 0.08,
         damping: 0.08,
@@ -806,9 +853,18 @@
       return;
     }
     var moveu = arraste.moveu;
+    // A colisão volta agora (antes de soltar/empilhar), para a carta
+    // solta voltar a colidir normalmente com as outras.
+    restaurarColisao();
     if (arraste.tipo === 'carta' && arraste.restricao) {
-      var carta = arraste.cartas[0];
       Composite.remove(world, arraste.restricao);
+    }
+    if (!moveu) {
+      // Clique (ou duplo clique) sem arrastar: a carta volta exatamente
+      // para onde estava, sem empilhar nada e sem inércia.
+      restaurarArrasteSemMovimento(arraste);
+    } else if (arraste.tipo === 'carta' && arraste.restricao) {
+      var carta = arraste.cartas[0];
       // Soltou sobre outra carta? Encaixa em cima dela (empilha).
       // Se não, solta com inércia: a carta continua deslizando.
       var alvo = alvoParaEmpilhar(carta, { x: arraste.ultimoX, y: arraste.ultimoY });

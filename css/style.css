@@ -34,8 +34,11 @@ body.mesa-feltro {
   background-blend-mode: normal;
 }
 
-/* Barra superior com título e botões */
-.topo {
+/* Barra superior com título e botões.
+   O seletor é header.topo (e não só .topo): a frente da carta usa a classe
+   "topo" no índice superior (.canto.topo), e a regra solta pintava o índice
+   com o fundo escuro da barra, cobrindo a metade de cima da carta. */
+header.topo {
   position: fixed;
   top: 0;
   left: 0;
@@ -52,7 +55,7 @@ body.mesa-feltro {
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
 }
 
-.topo h1 {
+header.topo h1 {
   margin: 0;
   font-size: 1.25rem;
   letter-spacing: 0.5px;
@@ -182,9 +185,11 @@ body.mesa-feltro {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
-/* Frente da carta */
+/* Frente da carta: fundo branco opaco (a cor sólida fica por baixo do
+   gradiente, para a frente nunca ficar translúcida/cinzenta). */
 .frente {
-  background: linear-gradient(160deg, #ffffff, #eef2f2);
+  background-color: #ffffff;
+  background-image: linear-gradient(160deg, #ffffff, #eef2f2);
   color: #111;
   border: 1px solid #cfd8d8;
 }
@@ -192,7 +197,14 @@ body.mesa-feltro {
 .frente.vermelha { color: #c8102e; }
 .frente.preta { color: #111; }
 
+/* Índices e naipe central com posição absoluta: o índice de cima fica no
+   canto superior esquerdo, o de baixo no canto inferior direito (invertido)
+   e o naipe grande no centro — sem depender do flex, que nas cartas
+   pequenas (celular) estourava a altura e empilhava o valor por cima do
+   naipe grande. Os tamanhos são proporcionais à largura da carta
+   (var --cw), então não há sobreposição em nenhum tamanho. */
 .canto {
+  position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -200,14 +212,18 @@ body.mesa-feltro {
   font-weight: bold;
 }
 
-.canto .valor { font-size: 1.05rem; }
-.canto .naipe { font-size: 0.95rem; }
+.canto .valor { font-size: calc(var(--cw, 84px) * 0.20); }
+.canto .naipe { font-size: calc(var(--cw, 84px) * 0.18); }
 
-.canto.baixo { transform: rotate(180deg); align-self: flex-end; }
+.canto.topo { top: 4px; left: 5px; }
+.canto.baixo { right: 5px; bottom: 4px; transform: rotate(180deg); }
 
 .centro {
-  align-self: center;
-  font-size: 2.1rem;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--cw, 84px) * 0.40);
   line-height: 1;
 }
 
@@ -294,6 +310,8 @@ body.mesa-feltro {
 .lupa-carta .canto .valor { font-size: 1.9rem; }
 .lupa-carta .canto .naipe { font-size: 1.7rem; }
 .lupa-carta .centro { font-size: 4rem; }
+.lupa-carta .canto.topo { top: 10px; left: 12px; }
+.lupa-carta .canto.baixo { right: 12px; bottom: 10px; }
 
 /* ---- Paciência (Klondike) ---- */
 /* Tabuleiro próprio, sem física: as cartas (.sol-carta) são posicionadas
@@ -433,14 +451,11 @@ body.mesa-feltro {
 
 /* Telas pequenas: barra superior mais compacta */
 @media (max-width: 640px) {
-  .topo h1 { font-size: 1.05rem; }
+  header.topo h1 { font-size: 1.05rem; }
   .dica { font-size: 0.75rem; flex-basis: 100%; order: 3; }
   .acoes button { padding: 0.45rem 0.8rem; font-size: 0.82rem; }
   .modo { padding: 0.35rem 0.7rem; font-size: 0.78rem; }
   .placar { font-size: 0.82rem; padding: 0.35rem 0.7rem; }
-  .canto .valor { font-size: 0.9rem; }
-  .canto .naipe { font-size: 0.8rem; }
-  .centro { font-size: 1.7rem; }
   .verso-naipes { font-size: 0.95rem; gap: 1px 7px; }
   .lupa-carta { width: 160px; height: 224px; }
   .lupa-carta .canto .valor { font-size: 1.5rem; }
