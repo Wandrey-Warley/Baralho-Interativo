@@ -13,12 +13,13 @@ Um baralho completo com as 52 cartas sobre uma mesa virtual, com física de verd
 - **Duplo clique** (ou toque duplo) vira a carta — frente e verso.
 - **Botão "Embaralhar"**: espalha as cartas pela mesa com impulso, viradas para cima, com margens nas bordas para sempre sobrar espaço livre.
 - **Botão "Recolher"**: todas as cartas voltam para o monte no centro, viradas para baixo.
-- **Seletor de modos**: Livre (ativo), Paciência, Memória e Blackjack — os jogos estão marcados como "(em breve)" e chegam nas próximas etapas; a estrutura de troca de modo (`switchMode`) já existe.
-- **Placar**: "Pontos: 0" e "Movimentos: 0" no topo. No modo Livre, cada arraste que move uma carta, cada embaralhar/recolher e cada virada conta 1 movimento; os pontos ficam em 0 por enquanto.
-- **Botão "Desfazer"**: desfaz a última ação no modo Livre (arraste, embaralhar, recolher, virada ou empilhar), com pilha de até 30 snapshots do estado das 52 cartas.
+- **Seletor de modos**: Livre (ativo), Paciência, Memória e Blackjack — Memória e Blackjack estão marcados como "(em breve)" e chegam na etapa 3; a Paciência (Klondike) já funciona.
+- **Paciência (Klondike)**: 7 colunas (1 a 7 cartas, só a última virada para cima), 4 fundações por naipe (A→K), monte e descarte. Construção no tableau em sequência decrescente alternando as cores; só o Rei abre uma coluna vazia. Clicar no monte vira 1 carta para o descarte; com o monte vazio, clicar nele recolhe o descarte (-15 pontos). Arraste a carta (ou a sequência virada para cima sobre ela) e solte no destino válido — destino inválido devolve a carta ao lugar; a zona válida se destaca em verde enquanto arrasta. Duplo clique (ou toque duplo) envia a carta de cima para uma fundação válida. Ao sair a carta de cima, a de baixo vira sozinha (+5 pontos). Carta na fundação vale +10 pontos; vitória (4 fundações no Rei) mostra o banner "Você venceu!", toca o arpejo e soma +100 pontos. Desfazer funciona na Paciência (snapshot do estado antes de cada jogada). Trocar de modo reinicia a mesa daquele modo; voltar ao Livre restaura o baralho empilhado no centro. Cartas menores que no modo Livre para caberem 7 colunas no celular.
+- **Placar**: "Pontos" e "Movimentos" no topo. No modo Livre, cada arraste que move uma carta, cada embaralhar/recolher e cada virada conta 1 movimento; os pontos ficam em 0. Na Paciência, cada jogada válida conta 1 movimento; pontos: +10 por carta na fundação, +5 por carta virada no tableau, -15 ao reciclar o monte, +100 na vitória.
+- **Botão "Desfazer"**: desfaz a última ação no modo Livre (arraste, embaralhar, recolher, virada ou empilhar) e na Paciência (jogada, virada do monte ou reciclagem), com pilha de até 30 snapshots.
 - **Seleção múltipla**: Shift + clique seleciona/desseleciona cartas (borda amarela); arrastar uma carta selecionada move todas as selecionadas juntas. Esc ou clique no vazio limpa a seleção.
 - **Zoom na carta**: segurar uma carta parada por ~450ms (mouse ou toque) mostra a carta ampliada no centro da tela; ao soltar, some. Não dispara ao começar a arrastar.
-- **Sons sintetizados (WebAudio, sem arquivos)**: deslizar, carta batendo na mesa ao soltar, clique ao virar e arpejo de vitória (reservado para os jogos). Botão "Som: on/off" no topo para mutar.
+- **Sons sintetizados (WebAudio, sem arquivos)**: deslizar, carta batendo na mesa ao soltar, clique ao virar e arpejo de vitória (tocado ao vencer a Paciência). Botão "Som: on/off" no topo para mutar.
 - **Mesa de feltro**: botão "Mesa: Papel / Feltro" alterna entre o papel de parede do portfólio e um feltro verde de cassino (gradiente + textura sutil em CSS).
 - **Flip mais suave**: a carta "sobe" um pouco enquanto gira.
 - **Verso mais trabalhado**: moldura interna dupla e os 4 naipes no centro, mantendo o verde-água do portfólio (#3bc5b2 / #2aa79a).
@@ -56,5 +57,5 @@ https://wandrey-warley.github.io/Baralho-Interativo/
 ```
 index.html      # página do baralho
 css/style.css   # visual das cartas, da mesa e dos botões
-js/app.js       # física (Matter.js), arraste, monte, embaralhar e recolher
+js/app.js       # física (Matter.js), arraste, monte, embaralhar e recolher (Livre); regras, tabuleiro e arraste da Paciência
 ```

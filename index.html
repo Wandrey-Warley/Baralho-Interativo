@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="description" content="Baralho interativo com física: as 52 cartas sobre a mesa. Arraste cartas, segure Ctrl para mover o baralho todo, embaralhe e recolha.">
+  <meta name="description" content="Baralho interativo com física e Paciência (Klondike): as 52 cartas sobre a mesa. Arraste cartas, segure Ctrl para mover o baralho todo, embaralhe e recolha — ou jogue Paciência.">
   <title>Baralho Interativo — Wandrey Warley</title>
   <link rel="stylesheet" href="./css/style.css">
 </head>
@@ -13,7 +13,7 @@
     <p class="dica">Arraste as cartas &bull; Solte uma carta sobre outra para empilhar &bull; <strong>Ctrl + arrastar</strong> move o baralho todo &bull; Duplo clique vira a carta &bull; <strong>Shift + clique</strong> seleciona várias &bull; Segure a carta parada para ampliar &bull; Dois dedos movem o monte no celular</p>
     <div class="modos" role="group" aria-label="Modo de jogo">
       <button type="button" class="modo ativo" data-modo="livre" aria-pressed="true">Livre</button>
-      <button type="button" class="modo" data-modo="paciencia" disabled>Paciência (em breve)</button>
+      <button type="button" class="modo" data-modo="paciencia" aria-pressed="false">Paciência</button>
       <button type="button" class="modo" data-modo="memoria" disabled>Memória (em breve)</button>
       <button type="button" class="modo" data-modo="blackjack" disabled>Blackjack (em breve)</button>
     </div>
@@ -32,6 +32,23 @@
 
   <!-- A mesa: as cartas são criadas pelo JavaScript e sincronizadas com os corpos do Matter.js -->
   <main id="mesa" aria-label="Mesa com o baralho"></main>
+
+  <!-- Paciência (Klondike): tabuleiro próprio, sem física. As zonas e as
+       cartas são criadas e posicionadas pelo JavaScript. -->
+  <div id="paciencia" hidden>
+    <div class="sol-area" id="sol-area"></div>
+    <div class="sol-rodape">
+      <button type="button" id="btn-novo-jogo">Novo jogo</button>
+      <span class="sol-dica">Arraste as cartas para as colunas ou fundações &bull; Duplo clique envia para a fundação &bull; Clique no monte para virar uma carta &bull; Só o Rei abre uma coluna vazia</span>
+    </div>
+    <div class="sol-vitoria" id="sol-vitoria" hidden>
+      <div class="sol-vitoria-caixa">
+        <h2>Você venceu!</h2>
+        <p>Parabéns — todas as fundações chegaram ao Rei.</p>
+        <button type="button" id="btn-jogar-novamente">Jogar novamente</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Lupa: mostra a carta ampliada ao segurá-la parada por ~450ms -->
   <div id="lupa" aria-hidden="true"><div class="lupa-carta" id="lupa-carta"></div></div>

@@ -295,6 +295,142 @@ body.mesa-feltro {
 .lupa-carta .canto .naipe { font-size: 1.7rem; }
 .lupa-carta .centro { font-size: 4rem; }
 
+/* ---- Paciência (Klondike) ---- */
+/* Tabuleiro próprio, sem física: as cartas (.sol-carta) são posicionadas
+   pelo JavaScript (left/top) e o tamanho vem das variáveis --sw/--sh,
+   calculadas para caberem 7 colunas até no celular. */
+#paciencia {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  touch-action: none;
+}
+
+.sol-area {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+/* Zonas de soltura: monte, descarte, fundações e colunas do tableau. */
+.sol-zona {
+  position: absolute;
+  border: 2px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.4);
+  font-weight: bold;
+}
+
+/* Destino válido sob a carta arrastada. */
+.sol-zona.alvo {
+  border-color: #c8ff00;
+  background: rgba(200, 255, 0, 0.14);
+}
+
+.sol-zona .sol-icone-reciclar {
+  display: none;
+  font-size: 1.5rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Monte vazio: mostra o símbolo de reciclar o descarte. */
+.sol-zona.vazio .sol-icone-reciclar { display: block; }
+
+.sol-zona-rotulo { font-size: 1rem; opacity: 0.6; }
+
+.sol-carta {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--sw, 64px);
+  height: var(--sh, 90px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+
+.sol-carta .carta-inner { transform: rotateY(0deg); }
+.sol-carta.verso .carta-inner { transform: rotateY(180deg); }
+.sol-carta.arrastando { cursor: grabbing; }
+.sol-carta.arrastando .face { box-shadow: 0 14px 22px rgba(0, 0, 0, 0.55); }
+
+/* Cartas do monte não interceptam o clique: quem recebe é a zona. */
+.sol-carta.sol-estoque { pointer-events: none; }
+
+/* Tamanhos de texto proporcionais à carta, para caberem nas cartas pequenas. */
+.sol-carta .face { padding: calc(var(--sw, 64px) * 0.08); border-radius: 6px; }
+.sol-carta .canto .valor { font-size: calc(var(--sw, 64px) * 0.20); }
+.sol-carta .canto .naipe { font-size: calc(var(--sw, 64px) * 0.18); }
+.sol-carta .centro { font-size: calc(var(--sw, 64px) * 0.42); }
+.sol-carta .verso-naipes { font-size: calc(var(--sw, 64px) * 0.22); gap: 1px 6px; }
+
+/* Rodapé da Paciência: novo jogo + dica. */
+.sol-rodape {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: rgba(0, 0, 0, 0.35);
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.sol-rodape button,
+.sol-vitoria-caixa button {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  font-weight: bold;
+  color: #06231f;
+  background: #3bc5b2;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.sol-rodape button:hover,
+.sol-vitoria-caixa button:hover { background: #c8ff00; transform: translateY(-1px); }
+.sol-rodape button:active,
+.sol-vitoria-caixa button:active { transform: translateY(0) scale(0.97); }
+
+.sol-dica {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Banner de vitória. */
+.sol-vitoria {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.sol-vitoria[hidden] { display: none; }
+
+.sol-vitoria-caixa {
+  background: #123c3a;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  padding: 2rem 2.5rem;
+  text-align: center;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+}
+
+.sol-vitoria-caixa h2 { margin: 0 0 0.5rem; color: #c8ff00; }
+.sol-vitoria-caixa p { margin: 0 0 1.25rem; }
+
 /* Telas pequenas: barra superior mais compacta */
 @media (max-width: 640px) {
   .topo h1 { font-size: 1.05rem; }
@@ -310,4 +446,7 @@ body.mesa-feltro {
   .lupa-carta .canto .valor { font-size: 1.5rem; }
   .lupa-carta .canto .naipe { font-size: 1.3rem; }
   .lupa-carta .centro { font-size: 3rem; }
+  .sol-dica { font-size: 0.7rem; }
+  .sol-zona-rotulo { font-size: 0.85rem; }
+  .sol-rodape button { padding: 0.45rem 0.8rem; font-size: 0.82rem; }
 }
