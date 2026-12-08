@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="Baralho interativo com física: as 52 cartas sobre a mesa. Arraste cartas, segure Ctrl para mover o baralho todo, embaralhe e recolha.">
+  <title>Baralho Interativo — Wandrey Warley</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Baralho Interativo</h1>
+    <p class="dica">Arraste as cartas &bull; <strong>Ctrl + arrastar</strong> move o baralho todo &bull; Duplo clique vira a carta</p>
+    <div class="acoes">
+      <button type="button" id="btn-embaralhar">Embaralhar</button>
+      <button type="button" id="btn-recolher">Recolher</button>
+    </div>
+  </header>
+
+  <!-- A mesa: as cartas são criadas pelo JavaScript e sincronizadas com os corpos do Matter.js -->
+  <main id="mesa" aria-label="Mesa com o baralho"></main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

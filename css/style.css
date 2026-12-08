@@ -1,0 +1,182 @@
+/* Baralho Interativo — estilos.
+   As cartas são desenhadas só com CSS (sem imagens): frente branca com
+   naipe e valor, verso com padrão no verde-água do portfólio. */
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Helvetica, Arial, sans-serif;
+  color: #fff;
+  /* Mesmo papel de parede do site do portfólio. Se a imagem não carregar,
+     o gradiente de fundo (cores do portfólio) aparece no lugar. */
+  background-color: #123c3a;
+  background-image: url("https://wandrey-warley.github.io/Wandrey-Warley/src/img/Freepik/gradient-minimalist-background/8270301.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  /* Fallback em gradiente por baixo da imagem */
+  background-blend-mode: normal;
+}
+
+/* Barra superior com título e botões */
+.topo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.topo h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: 0.5px;
+}
+
+.dica {
+  margin: 0;
+  flex: 1 1 auto;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.acoes { display: flex; gap: 0.5rem; }
+
+.acoes button {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  font-weight: bold;
+  color: #06231f;
+  background: #3bc5b2;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.acoes button:hover { background: #c8ff00; transform: translateY(-1px); }
+.acoes button:active { transform: translateY(0) scale(0.97); }
+
+/* A mesa ocupa a tela inteira, abaixo da barra superior */
+#mesa {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* ---- Carta ---- */
+.carta {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* Tamanho definido pelo JavaScript (variáveis --cw/--ch), para o corpo
+     físico do Matter.js e o elemento visual terem o mesmo tamanho. */
+  width: var(--cw, 84px);
+  height: var(--ch, 118px);
+  margin-left: calc(var(--cw, 84px) / -2);
+  margin-top: calc(var(--ch, 118px) / -2);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+
+.carta.arrastando { cursor: grabbing; }
+
+.carta-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+/* Carta virada para baixo: mostra o verso. Sem .virada, mostra a frente. */
+.carta .carta-inner { transform: rotateY(0deg); }
+.carta.verso .carta-inner { transform: rotateY(180deg); }
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 8px;
+  padding: 6px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* Frente da carta */
+.frente {
+  background: linear-gradient(160deg, #ffffff, #eef2f2);
+  color: #111;
+  border: 1px solid #cfd8d8;
+}
+
+.frente.vermelha { color: #c8102e; }
+.frente.preta { color: #111; }
+
+.canto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  font-weight: bold;
+}
+
+.canto .valor { font-size: 1.05rem; }
+.canto .naipe { font-size: 0.95rem; }
+
+.canto.baixo { transform: rotate(180deg); align-self: flex-end; }
+
+.centro {
+  align-self: center;
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+/* Verso da carta: verde-água do portfólio, com padrão */
+.verso-face {
+  transform: rotateY(180deg);
+  background-color: #2aa79a;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.14) 0 6px, transparent 6px 12px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.10) 0 6px, transparent 6px 12px);
+  border: 3px solid #e1f5f3;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 0, 0, 0.45);
+  align-items: center;
+  justify-content: center;
+}
+
+.verso-face .marca {
+  font-size: 1.6rem;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* Telas pequenas: barra superior mais compacta */
+@media (max-width: 640px) {
+  .topo h1 { font-size: 1.05rem; }
+  .dica { font-size: 0.75rem; flex-basis: 100%; order: 3; }
+  .acoes button { padding: 0.45rem 0.8rem; font-size: 0.82rem; }
+  .canto .valor { font-size: 0.9rem; }
+  .canto .naipe { font-size: 0.8rem; }
+  .centro { font-size: 1.7rem; }
+}
