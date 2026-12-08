@@ -651,7 +651,14 @@
     if (!arraste || arraste.tipo !== 'carta') return;
     cancelarZoom();
     var p = posPonteiro(e);
-    var segunda = cartaSobPonto(p.x, p.y);
+    // Ignora a própria carta arrastada (ela está por cima, no mesmo ponto):
+    // o segundo dedo quase sempre cai sobre ela, e não sobre o monte.
+    var achados = Query.point(corpos(), p).filter(function (b) {
+      return b.cartaRef !== arraste.cartas[0];
+    });
+    if (!achados.length) return;
+    achados.sort(function (a, b) { return b.cartaRef.z - a.cartaRef.z; });
+    var segunda = achados[0].cartaRef;
     if (!segunda) return;
     var origemId = arraste.pilhaOrigemId;
     if (!origemId || segunda.pileId !== origemId) return;
@@ -910,11 +917,23 @@
   });
 
   // ---- Recolher: as cartas voltam para o monte no centro, viradas para baixo ----
+  // BUG CORRIGIDO (QA 08/12/2026): antes, as cartas voltavam com colisão
+  // normal (grupo 0) e travavam num "engarrafamento" ao redor do centro —
+  // o monte nunca se formava e o Recolher nunca terminava. Agora, ao clicar
+  // em Recolher, todas já entram no grupo de colisão do monte (negativo):
+  // elas não colidem entre si no caminho e deslizam até o centro.
   document.getElementById('btn-recolher').addEventListener('click', function () {
     if (recolhendo) return;
     salvarDesfazer();
     limparSelecao();
     contarMovimento();
+    var grupoMonte = Body.nextGroup(true);
+    pilhas = { monte: { grupo: grupoMonte } };
+    cartas.forEach(function (carta) {
+      carta.noMonte = true;
+      carta.pileId = 'monte';
+      carta.corpo.collisionFilter.group = grupoMonte;
+    });
     recolhendo = true;
   });
 
